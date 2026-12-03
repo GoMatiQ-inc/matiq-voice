@@ -452,3 +452,19 @@ Recording Quit offers Keep recording or Stop, save, and quit. Confirmed Quit
 awaits capture delivery and saved state; save failure keeps the app open.
 Current candidate native qualification is pending; do not describe this source
 as a released application until final signed artifact checks pass.
+
+## Startup ownership recovery (0.3.16 candidate)
+
+A legacy per-tool lock could retain a PID that the operating system subsequently
+assigned to an unrelated process. Voice then reported already open before
+creating its window or tray. SDK/runtime 0.1.10 verifies process start time
+against the ownership-record timestamp. Genuine live owners remain exclusive;
+unknown identity and damaged records fail visibly rather than granting ownership.
+The shared runtime regression includes simultaneous recovery and passed alongside
+all 64 Linux unit tests and native Mac, Windows and Linux desktop/package checks.
+
+Voice now consumes the immutable 0.1.10 archives. Its packaged check loads that
+application's bundled runtime and recovers a synthetic legacy lock whose PID is
+still alive in a newer process, using only its isolated temporary profile. This check must pass
+in the native Voice installer jobs before protected signing and publication;
+the shared runtime results alone do not qualify a signed Voice installer.

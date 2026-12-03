@@ -37,6 +37,16 @@ try {
   owned=lifecycle.capture(app.process());
   const actual = await app.evaluate(({app}) => ({profile: app.getPath('userData'), packaged: app.isPackaged}));
   assert.equal(actual.packaged, true); assert.equal(await fs.realpath(actual.profile), await fs.realpath(profile));
+  const leaseRoot = path.join(profile, 'ownership-fixture'); await fs.mkdir(leaseRoot);
+  const staleLock = path.join(leaseRoot, 'com.matiq.startup-fixture.json');
+  await fs.writeFile(staleLock, JSON.stringify({pid:process.pid,owner:'terminated fixture',nonce:'previous-session'}));
+  await fs.utimes(staleLock, new Date(0), new Date(0));
+  await app.evaluate(async ({app}, root) => {
+    const bundledRequire = process.getBuiltinModule('module').createRequire(app.getAppPath() + '/package.json');
+    const lease = await bundledRequire('@matiq-solutions/runtime/tool-lease.cjs').acquireToolLease({root,id:'com.matiq.startup-fixture',owner:'packaged fixture'});
+    await lease.release();
+  }, leaseRoot);
+  await assert.rejects(fs.access(staleLock), {code:'ENOENT'});
   await expect.poll(() => app.windows().some(page => page.url().endsWith('/index.html')), {timeout: 15000}).toBe(true);
   const page = app.windows().find(page => page.url().endsWith('/index.html'));
   await page.locator('#model option').first().waitFor({state: 'attached'});
@@ -72,7 +82,7 @@ try {
   }, audio);
   assert.equal(meeting.status,'ready'); assert.ok(meeting.segments.length > 0);
   assert.ok(Object.keys(meeting.speakers).filter(id=>id.startsWith('remote-')).length >= 2);
-  const result = {packaged:true, platform:process.platform, arch:process.arch, keyboardAccessReady:(await page.evaluate(() => window.matiqVoice.status())).shortcutReady, sharedModelAdoption:true,checks:['offline shared-cache adoption','isolated profile','bundled speech recognition','bundled ONNX speaker inference','OAuth registration configuration','physical binding settings'], limitations:['Public audio fixtures; no real meeting or physical keyboard event delivery tested. Keyboard permission availability is reported separately.']};
+  const result = {packaged:true, platform:process.platform, arch:process.arch, keyboardAccessReady:(await page.evaluate(() => window.matiqVoice.status())).shortcutReady, sharedModelAdoption:true,checks:['packaged recycled-PID ownership recovery','offline shared-cache adoption','isolated profile','bundled speech recognition','bundled ONNX speaker inference','OAuth registration configuration','physical binding settings'], limitations:['Public audio fixtures; no real meeting or physical keyboard event delivery tested. Keyboard permission availability is reported separately.']};
   await fs.writeFile(path.join(fixtures,'packaged-results.json'),JSON.stringify(result,null,2));
   console.log(JSON.stringify(result,null,2));
 } finally {
