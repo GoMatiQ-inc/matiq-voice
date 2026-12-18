@@ -41,7 +41,8 @@
       "config/oauth.json",
       "LICENSE",
       "NOTICE",
-      "matiq-tool.json"
+      "matiq-tool.json",
+      "matiq-app.json"
     ],
     "extraResources": [
       {

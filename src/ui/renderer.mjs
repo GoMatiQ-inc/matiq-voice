@@ -1,6 +1,67 @@
 import {mountSetup} from '../../node_modules/@matiq-solutions/shell/setup.mjs';
 import {captureAudio, microphone} from './capture.mjs';
 const api = window.matiqVoice, $ = id => document.getElementById(id);
+
+const VALID_PAGES = new Set(['dictation', 'meetings', 'settings']);
+function resolveTheme() {
+  const params = new URLSearchParams(location.search);
+  const q = params.get('theme');
+  if (q === 'dark' || q === 'light') return q;
+  const attr = document.documentElement.dataset.theme;
+  if (attr === 'dark' || attr === 'light') return attr;
+  if (document.body.hasAttribute('data-mf-dark-theme')) return 'dark';
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function syncBrandWordmark(theme) {
+  const img = document.querySelector('.brand img.brand-wordmark');
+  if (!img) return;
+  const src1x = img.getAttribute(theme === 'dark' ? 'data-logo-dark' : 'data-logo-light');
+  const src2x = img.getAttribute(theme === 'dark' ? 'data-logo-dark-2x' : 'data-logo-light-2x');
+  if (src1x && img.getAttribute('src') !== src1x) img.setAttribute('src', src1x);
+  if (src1x && src2x) img.setAttribute('srcset', src1x + ' 1x, ' + src2x + ' 2x');
+}
+function applyFactoryTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  document.body.toggleAttribute('data-mf-dark-theme', next === 'dark');
+  syncBrandWordmark(next);
+  try {
+    const tokens = window.matiq?.theme?.getTokens?.();
+    if (tokens && typeof tokens === 'object') {
+      for (const [k, v] of Object.entries(tokens)) {
+        if (k.startsWith('--') && typeof v === 'string') document.documentElement.style.setProperty(k, v);
+      }
+    }
+  } catch {}
+}
+function requestedRoutePage() {
+  const params = new URLSearchParams(location.search);
+  const fromQuery = (params.get('page') || params.get('view') || '').toLowerCase();
+  if (VALID_PAGES.has(fromQuery)) return fromQuery;
+  const fromHash = location.hash.replace(/^#\/?/, '').toLowerCase();
+  if (VALID_PAGES.has(fromHash)) return fromHash;
+  return null;
+}
+applyFactoryTheme(resolveTheme());
+if (window.matchMedia) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  mq.addEventListener?.('change', () => {
+    const q = new URLSearchParams(location.search).get('theme');
+    if (q !== 'dark' && q !== 'light') applyFactoryTheme(mq.matches ? 'dark' : 'light');
+  });
+}
+window.addEventListener('message', event => {
+  const data = event?.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'matiq:open-settings') navigate('settings');
+  else if (data.type === 'matiq:navigate' && VALID_PAGES.has(String(data.page || '').toLowerCase())) navigate(String(data.page).toLowerCase());
+  else if (data.type === 'matiq:theme' && (data.theme === 'dark' || data.theme === 'light')) applyFactoryTheme(data.theme);
+});
+window.addEventListener('hashchange', () => {
+  const target = requestedRoutePage();
+  if (target) navigate(target);
+});
+
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]));
 const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
 const size = bytes => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -13,6 +74,7 @@ const message = text => { $('notice').textContent = permissionText(text); $('not
 const cleanError = error => permissionText(error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''));
 const showError = error => message(cleanError(error));
 function navigate(page) {
+  if (!VALID_PAGES.has(page)) return;
   currentPage = page;
   for (const element of document.querySelectorAll('.page')) element.hidden = element.id !== `page-${page}`;
   for (const button of document.querySelectorAll('[data-page]')) button.classList.toggle('active', button.dataset.page === page);
@@ -35,7 +97,7 @@ function paint() {
   $('model-status').textContent = snapshot.modelReady && snapshot.speakerReady ? 'Speech and speaker models are installed. Recognition can run offline.' : 'Download the selected speech model and speaker models before completing setup.';
   $('launch-login').disabled = !snapshot.packaged || snapshot.hosted;
   $('launch-login').parentElement.hidden = Boolean(snapshot.hosted);
-  if(snapshot.hosted){$('startup-help').textContent='Suite startup is managed in your operating system login/startup items. Open Voice in the suite to enable its background controls. Close Voice stops this tool; Quit MatiQ Solutions stops the suite.';$('quit-app').textContent='Close Voice';}
+  if(snapshot.hosted){const hostLabel=snapshot.applicationName||'MatiQ Factory';$('startup-help').textContent='Host startup is managed in your operating system login/startup items. Open Voice in '+hostLabel+' to enable its background controls. Close Voice stops this tool; Quit '+hostLabel+' stops the host.';$('quit-app').textContent='Close Voice';}
   $('quit-app').disabled = starting;
   const update = snapshot.updates;
   $('update-status').textContent = update.message;
@@ -348,3 +410,15 @@ $('show-app').onclick=()=>api.showApp().catch(showError);
 $('quit-app').onclick=()=>api.quit().catch(showError);
 
 $('saved-recordings').onclick=()=>api.openSavedRecordings().catch(showError);
+
+
+window.matiqFactoryApp = Object.freeze({
+  id: 'com.matiq.voice',
+  openSettings: () => navigate('settings'),
+  navigate: page => navigate(page),
+  setTheme: theme => applyFactoryTheme(theme),
+  getTheme: () => document.documentElement.dataset.theme || resolveTheme(),
+  openSetup: () => openSetup(),
+});
+const initialRoute = requestedRoutePage();
+if (initialRoute) navigate(initialRoute);

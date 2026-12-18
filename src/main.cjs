@@ -94,11 +94,12 @@ async function start(options) {
   if (process.platform === 'darwin') icon.setTemplateImage(true);
   const tray = new Tray(icon), show = () => { if(host)host.show();else{win.show();win.focus();} };
   let updateTimer, updateInterval;
+  const hostName = host?.name || 'MatiQ Solutions';
   const updates = host ? {
-    status: {phase:'suite',message:'Manage Voice in MatiQ Solutions → Downloads & updates.'},
+    status: {phase:'suite',message:'Manage Voice in '+hostName+' → Downloads & updates.'},
     installing:false,
     check:async()=>updates.status,
-    install:()=>{throw Error('Restart from MatiQ Solutions when all tools have finished their work.');},
+    install:()=>{throw Error('Restart from '+hostName+' when all tools have finished their work.');},
     dispose:()=>{}
   } : createUpdates({updater: options.updater || (app.isPackaged ? require('electron-updater').autoUpdater : null), enabled: Boolean(options.updater) || (app.isPackaged && require('../package.json').matiqOfficialUpdates === true), isIdle: () => state === 'idle' && !activeMeeting, emit: update => { send({type: 'updates', update}); updateTray(); }});
   function updateTray() {
@@ -319,7 +320,7 @@ async function start(options) {
     if(value.command==='reopen'){setup.completed=false;await saveJSON(setupFile,setup);return firstRun.reopen();}
     throw Error('Unknown setup action.');
   });
-  handle('login-at-startup', async enabled => { if(host)throw new Error('Suite startup is managed by MatiQ Solutions through your operating system login/startup items.');if (typeof enabled !== 'boolean' || !app.isPackaged) throw new Error('Launch at login is available in the installed MatiQ Voice app.'); app.setLoginItemSettings({openAtLogin: enabled}); setup.launchAtLogin = enabled; await saveJSON(setupFile, setup); });
+  handle('login-at-startup', async enabled => { if(host)throw new Error('Suite startup is managed by '+hostName+' through your operating system login/startup items.');if (typeof enabled !== 'boolean' || !app.isPackaged) throw new Error('Launch at login is available in the installed MatiQ Voice app.'); app.setLoginItemSettings({openAtLogin: enabled}); setup.launchAtLogin = enabled; await saveJSON(setupFile, setup); });
   handle('begin', async () => {
     if (updates.installing) throw new Error('MatiQ Voice is restarting to update.');
     if (state !== 'idle') throw new Error('Finish the current operation first.');
@@ -474,6 +475,8 @@ async function start(options) {
   return {
     status:toolStatus,
     stopAndSave,
+    openSettings:()=>{show();send({type:'navigate',page:'settings'});},
+    navigate:page=>{show();send({type:'navigate',page});},
     onVisibility:visible=>{if(!visible&&keyboard.router.recording){keyboard.cancelRecord();send({type:'binding-cancelled',message:'Binding recording cancelled when you left Voice.'});}},
     dispose
   };
