@@ -1,0 +1,62 @@
+{
+  "$schema": "https://matiq.dev/schemas/factory-app-manifest.v1.json",
+  "schemaVersion": 1,
+  "id": "com.matiq.voice",
+  "slug": "matiq-voice",
+  "name": "MatiQ Voice",
+  "version": "0.3.17",
+  "description": "Local dictation and meeting notes, with speech recognition kept on your device.",
+  "icon": "src/ui/assets/app-icon.svg",
+  "kind": "native_suite",
+  "entry": "src/ui/index.html",
+  "settingsEntry": "src/ui/index.html#settings",
+  "adapter": "src/suite.cjs",
+  "preload": "src/preload.cjs",
+  "setupSteps": "src/setup-steps.json",
+  "permissionTier": "app_permissions",
+  "permissions": [
+    {
+      "id": "microphone",
+      "label": "Microphone",
+      "required": true,
+      "reason": "Capture spoken dictation and your voice in local meeting recordings."
+    },
+    {
+      "id": "system-audio",
+      "label": "System Audio / Screen Capture Audio",
+      "required": false,
+      "reason": "Capture Teams and Google Meet playback locally without sending a meeting bot."
+    },
+    {
+      "id": "accessibility",
+      "label": "Accessibility",
+      "required": false,
+      "reason": "Register global dictation keybindings and auto-paste into the original text field."
+    },
+    {
+      "id": "input-monitoring",
+      "label": "Input Monitoring",
+      "required": false,
+      "reason": "Listen for custom Toggle and Push-to-Talk modifier and key combinations on macOS."
+    }
+  ],
+  "capabilities": [
+    "microphone",
+    "system-audio",
+    "keyboard",
+    "clipboard",
+    "files",
+    "network",
+    "os.shortcuts",
+    "os.tray",
+    "os.notify",
+    "os.alwaysOnTop",
+    "theme"
+  ],
+  "requiredSecrets": [],
+  "requiredConnectors": [],
+  "optInGlassTheme": true,
+  "openSource": true,
+  "githubUrl": "https://github.com/GoMatiQ-inc/matiq-voice",
+  "license": "SEE LICENSE IN LICENSE"
+}

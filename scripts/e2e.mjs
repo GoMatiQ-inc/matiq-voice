@@ -247,7 +247,7 @@ try {
   });
   await scenario('approved Solutions wordmark keeps Voice label and updater cannot restart during recording',async()=>{
     await page.getByRole('button',{name:'Settings',exact:true}).click();
-    await expect(page.locator('.brand img')).toHaveAttribute('alt','MatiQ Solutions');
+    await expect(page.locator('.brand img')).toHaveAttribute('alt','MatiQ');
     await expect(page.locator('.brand span')).toHaveText('Voice');
     assert.equal(await page.locator('.brand img').evaluate(img=>img.complete && img.naturalWidth>0),true);
     if (!(await page.locator('#update-install').isVisible())) await page.locator('#update-check').click();
